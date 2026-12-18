@@ -1,0 +1,20 @@
+:root{--bg:#0f1220;--card:#1a1f36;--fg:#eef0ff;--mut:#9aa3c7;--ac:#5b8cff}
+@media(prefers-color-scheme:light){:root{--bg:#f4f6ff;--card:#fff;--fg:#14172b;--mut:#5a6285}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg);display:grid;grid-template-columns:220px 1fr;min-height:100vh;padding-bottom:80px}
+#side{padding:20px;border-right:1px solid #8883;position:sticky;top:0;height:100vh}#side h1{font-size:22px}
+nav a{display:block;padding:10px 12px;border-radius:10px;color:var(--fg);text-decoration:none;margin:4px 0}nav a:hover,nav a.on{background:var(--ac);color:#fff}
+main{padding:24px;min-width:0}h2{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;overflow:hidden;position:relative;cursor:pointer}
+.card img,.card video{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#000}
+.card .t{padding:10px;font-size:14px;display:flex;justify-content:space-between;gap:6px}
+.heart{background:none;border:0;cursor:pointer;font-size:18px}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);padding:10px 14px;border-radius:12px;margin:8px 0}.row .n{flex:1}.row.cur{outline:2px solid var(--ac)}
+button.pri,label.pri{background:var(--ac);color:#fff;border:0;padding:10px 16px;border-radius:10px;cursor:pointer;display:inline-block}
+.drop{border:2px dashed var(--mut);border-radius:16px;padding:40px;text-align:center}
+.empty{color:var(--mut);padding:30px;text-align:center}
+#player{position:fixed;bottom:0;left:0;right:0;background:var(--card);display:flex;gap:16px;align-items:center;padding:12px 20px;border-top:1px solid #8883}
+#np{width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#seek{flex:1}.ctl button{font-size:20px;background:none;border:0;color:var(--fg);cursor:pointer}
+#modal{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;z-index:9}#modal[hidden]{display:none}#mbody img,#mbody video{max-width:92vw;max-height:88vh}
+#mclose{position:absolute;top:16px;right:20px;font-size:24px;background:none;border:0;color:#fff;cursor:pointer}
+@media(max-width:700px){body{grid-template-columns:1fr}#side{position:static;height:auto}nav{display:flex;flex-wrap:wrap}#np{display:none}}

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wavelane – Photos, Videos & Music</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<aside id="side"><h1>🌊 Wavelane</h1>
+<nav><a href="#/home">🏠 Home</a><a href="#/photos">🖼️ Photos</a><a href="#/videos">🎬 Videos</a><a href="#/music">🎵 Music</a><a href="#/favorites">❤️ Favorites</a><a href="#/upload">⬆️ Upload</a></nav></aside>
+<main id="view"></main>
+<footer id="player"><div id="np">Nothing playing</div>
+<div class="ctl"><button id="prev">⏮</button><button id="play">▶</button><button id="next">⏭</button></div>
+<input id="seek" type="range" min="0" max="100" value="0"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></footer>
+<div id="modal" hidden><div id="mbody"></div><button id="mclose">✕</button></div>
+<script src="app.js"></script></body></html>
