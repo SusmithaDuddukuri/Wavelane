@@ -1,0 +1,32 @@
+
+name: Wavelane CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Validate Wavelane
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: Check JavaScript syntax
+        run: |
+          find . -type f \( -name "*.js" -o -name "*.mjs" \) \
+            -not -path "./.git/*" \
+            -print0 | xargs -0 -r -n 1 node --check
+
+      - name: Run automated tests
+        run: node --test tests/*.test.js
