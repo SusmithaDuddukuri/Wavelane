@@ -5,7 +5,27 @@ const audio=new Audio();
 /* ---------- storage (IndexedDB, fails gracefully) ---------- */
 let db=null;
 const idb=()=>new Promise(res=>{try{const r=indexedDB.open('wavelane',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{keyPath:'id'});r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>res()}catch(e){res()}});
-const save=i=>{if(!db)return;try{db.transaction('m','readwrite').objectStore('m').put({id:i.id,type:i.type,name:i.name,fav:i.fav,blob:i.blob})}catch(e){}};
+function save(i) {
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      reject(new Error("IndexedDB is unavailable; media cannot be saved."));
+      return;
+    }
+
+    let tx;
+    try {
+      tx = db.transaction("m", "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Media save failed."));
+      tx.onabort = () => reject(tx.error || new Error("Media save was aborted."));
+      tx.objectStore("m").put({
+        id: i.id, type: i.type, name: i.name, fav: i.fav, blob: i.blob
+      });
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
 const del=id=>{if(!db)return;try{db.transaction('m','readwrite').objectStore('m').delete(id)}catch(e){}};
 const loadAll=()=>new Promise(res=>{if(!db)return res([]);try{const q=db.transaction('m').objectStore('m').getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>res([])}catch(e){res([])}});
 /* ---------- demo media generated in-browser (no network needed) ---------- */
@@ -41,6 +61,41 @@ const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&qu
 const of=t=>items.filter(i=>i.type===t);
 const heart=i=>`<button class="heart" data-fav="${i.id}" title="Favorite">${i.fav?'❤️':'🤍'}</button>`;
 const find=id=>items.find(i=>i.id===id);
+async function uploadFiles(files) {
+  let uploaded = 0, failed = 0, skipped = 0;
+
+  for (const file of Array.from(files || [])) {
+    const mime = String(file.type || "").toLowerCase();
+    const type = mime.startsWith("image") ? "photo" :
+      mime.startsWith("video") ? "video" :
+      mime.startsWith("audio") ? "audio" : null;
+
+    if (!type) { skipped++; continue; }
+
+    const originalName = String(file.name || "").trim();
+    const name = originalName.replace(/\.[^.]+$/, "").trim();
+    if (!name) { failed++; continue; }
+
+    const item = add(type, name, file);
+    try {
+      await save(item);
+      uploaded++;
+    } catch (error) {
+      if (item.url) URL.revokeObjectURL(item.url);
+      items = items.filter(existing => existing !== item);
+      failed++;
+      console.error("Could not save uploaded media:", originalName, error);
+    }
+  }
+
+  const messages = [];
+  if (uploaded) messages.push("Uploaded " + uploaded + " file(s).");
+  if (failed) messages.push(failed + " file(s) failed to save.");
+  if (skipped) messages.push(skipped + " unsupported file(s) skipped.");
+
+  $("#msg").textContent = messages.join(" ") || "No supported files found.";
+  return { uploaded, failed, skipped };
+}
 /* ---------- pages ---------- */
 const pages={
 home(){const p=of('photo').slice(0,4),a=of('audio').slice(0,3);view.innerHTML=`<h2>Welcome to Wavelane</h2><p class="empty" style="text-align:left;padding:0 0 16px">Store and enjoy your photos, videos and music. Everything stays private in your browser.</p>
@@ -49,9 +104,17 @@ photos(){view.innerHTML=`<h2>Photos</h2>${grid(of('photo'))}`},
 videos(){view.innerHTML=`<h2>Videos</h2>${grid(of('video'))||''}`},
 music(){const a=of('audio');view.innerHTML=`<h2>Music</h2>${a.length?a.map(songRow).join(''):'<div class="empty">No songs yet. Upload some!</div>'}`},
 favorites(){const f=items.filter(i=>i.fav);view.innerHTML=`<h2>Favorites</h2>${f.length?grid(f.filter(i=>i.type!=='audio'))+f.filter(i=>i.type==='audio').map(songRow).join(''):'<div class="empty">Tap 🤍 on anything to add it here.</div>'}`},
-upload(){view.innerHTML=`<h2>Upload</h2><div class="drop" id="drop"><p>Drag & drop photos, videos or songs here</p><label class="pri">Choose files<input id="file" type="file" multiple accept="image/*,video/*,audio/*" hidden></label></div><p id="msg"></p>`;
-const go=fs=>{let n=0;[...fs].forEach(f=>{const t=f.type.startsWith('image')?'photo':f.type.startsWith('video')?'video':f.type.startsWith('audio')?'audio':null;if(!t)return;save(add(t,f.name.replace(/\.[^.]+$/,''),f));n++});$('#msg').textContent=n?`Uploaded ${n} file(s). Find them in their sections.`:'No supported files found.'};
-$('#file').onchange=e=>go(e.target.files);const d=$('#drop');d.ondragover=e=>{e.preventDefault()};d.ondrop=e=>{e.preventDefault();go(e.dataTransfer.files)}}
+upload(){
+  view.innerHTML=`<h2>Upload</h2><div class="drop" id="drop"><p>Drag & drop photos, videos or songs here</p><label class="pri">Choose files<input id="file" type="file" multiple accept="image/*,video/*,audio/*" hidden></label></div><p id="msg" role="status" aria-live="polite"></p>`;
+
+  $("#file").onchange = event => uploadFiles(event.target.files);
+  const drop = $("#drop");
+  drop.ondragover = event => event.preventDefault();
+  drop.ondrop = event => {
+    event.preventDefault();
+    uploadFiles(event.dataTransfer.files);
+  };
+}
 };
 function grid(l){if(!l.length)return'<div class="empty">Nothing here yet. <a href="#/upload" style="color:var(--ac)">Upload some</a>.</div>';
 return`<div class="grid">${l.map(i=>`<div class="card" data-open="${i.id}">${i.type==='photo'?`<img src="${i.url}" alt="${esc(i.name)}">`:`<video src="${i.url}" preload="metadata" muted></video>`}<div class="t"><span>${esc(i.name)}</span>${heart(i)}<button class="heart" data-del="${i.id}" title="Delete">🗑️</button></div></div>`).join('')}</div>`}
@@ -61,7 +124,7 @@ function route(){const r=(location.hash.replace('#/','')||'home');const k=pages[
 window.addEventListener('hashchange',route);
 /* ---------- events (delegated) ---------- */
 document.addEventListener('click',e=>{
-const f=e.target.closest('[data-fav]');if(f){e.stopPropagation();const i=find(f.dataset.fav);i.fav=!i.fav;save(i);return route()}
+const f=e.target.closest('[data-fav]');if(f){e.stopPropagation();const i=find(f.dataset.fav);i.fav=!i.fav;save(i).catch(error=>{i.fav=!i.fav;console.error('Could not persist favorite:',error);route()});return route()}
 const d=e.target.closest('[data-del]');if(d){e.stopPropagation();const i=find(d.dataset.del);if(!i)return;if(queue[qi]===i){audio.pause();qi=-1;setNP()}URL.revokeObjectURL(i.url);items=items.filter(x=>x!==i);del(i.id);return route()}
 const o=e.target.closest('[data-open]');if(o){const i=find(o.dataset.open);$('#mbody').innerHTML=i.type==='photo'?`<img src="${i.url}">`:`<video src="${i.url}" controls autoplay></video>`;$('#modal').hidden=false;return}
 const s=e.target.closest('[data-song]');if(s){queue=of('audio');playAt(queue.indexOf(find(s.dataset.song)))}});

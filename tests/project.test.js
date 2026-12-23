@@ -139,7 +139,7 @@ test("Favorite and delete controls are connected to media actions", () => {
 });
 
 test("Uploaded media is persisted and restored", () => {
-  assert.match(app, /const save=/);
+  assert.match(app, /function save\(i\)/);
   assert.match(app, /const loadAll=/);
   assert.match(app, /loadAll\(\)/);
   assert.match(app, /saved\.forEach/);
