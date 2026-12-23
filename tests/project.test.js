@@ -3,8 +3,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
+const { spawnSync } = require("node:child_process");
 
 const root = path.join(__dirname, "..");
+const appPath = path.join(root, "app.js");
+const app = fs.readFileSync(appPath, "utf8");
 
 test("Wavelane homepage exists", () => {
   assert.ok(fs.existsSync(path.join(root, "index.html")));
@@ -26,32 +30,117 @@ test("HTML page contains valid basic document structure", () => {
 
 test("Feature foundation directory contains MJS modules", () => {
   const folder = path.join(root, "feature-foundations", "wavelane30");
-  assert.ok(fs.existsSync(folder), "Feature foundation directory missing");
+  assert.ok(fs.existsSync(folder));
 
-  const modules = fs.readdirSync(folder).filter(file => file.endsWith(".mjs"));
-  assert.ok(modules.length > 0, "No MJS modules found");
+  assert.ok(
+    fs.readdirSync(folder).some(file => file.endsWith(".mjs")),
+    "No MJS modules found"
+  );
 });
 
 test("Next-generation feature directory contains JavaScript modules", () => {
   const folder = path.join(root, "features", "wavelane-next30");
-  assert.ok(fs.existsSync(folder), "Feature directory missing");
+  assert.ok(fs.existsSync(folder));
 
-  const modules = fs.readdirSync(folder).filter(file => file.endsWith(".js"));
-  assert.ok(modules.length > 0, "No JavaScript feature modules found");
+  assert.ok(
+    fs.readdirSync(folder).some(file => file.endsWith(".js")),
+    "No JavaScript feature modules found"
+  );
 });
 
-test("All feature modules pass JavaScript syntax validation", () => {
-  const folders = [
+test("Application and feature modules pass syntax validation", () => {
+  const files = [appPath];
+
+  for (const folder of [
     path.join(root, "feature-foundations", "wavelane30"),
     path.join(root, "features", "wavelane-next30")
-  ];
-
-  for (const folder of folders) {
+  ]) {
     for (const file of fs.readdirSync(folder)) {
-      if (!file.endsWith(".js") && !file.endsWith(".mjs")) continue;
-
-      const source = fs.readFileSync(path.join(folder, file), "utf8");
-      assert.ok(source.trim().length > 0, `${file} is empty`);
+      if (file.endsWith(".js") || file.endsWith(".mjs")) {
+        files.push(path.join(folder, file));
+      }
     }
   }
+
+  for (const file of files) {
+    const result = spawnSync(process.execPath, ["--check", file], {
+      encoding: "utf8"
+    });
+
+    assert.equal(
+      result.status,
+      0,
+      `${path.relative(root, file)} has a syntax error:\n${result.stderr}`
+    );
+  }
+});
+
+test("Adding media prevents duplicate IDs", () => {
+  const match = app.match(/function add\(type,name,blob,id\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match, "Media add function not found");
+
+  const items = [];
+  const revoked = [];
+
+  const sandbox = {
+    items,
+    crypto: { randomUUID: () => "new-id" },
+    URL: {
+      createObjectURL: () => "blob:new",
+      revokeObjectURL: url => revoked.push(url)
+    }
+  };
+
+  vm.runInNewContext(match[0], sandbox);
+
+  const first = sandbox.add("photo", "Sunrise", {}, "demo-p0");
+  const second = sandbox.add("photo", "Sunrise", {}, "demo-p0");
+
+  assert.equal(items.length, 1);
+  assert.equal(first, second);
+  assert.deepEqual(revoked, ["blob:new"]);
+});
+
+test("New media receives a unique ID", () => {
+  const match = app.match(/function add\(type,name,blob,id\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match);
+
+  const items = [];
+  const sandbox = {
+    items,
+    crypto: { randomUUID: () => "unique-test-id" },
+    URL: {
+      createObjectURL: () => "blob:test",
+      revokeObjectURL: () => {}
+    }
+  };
+
+  vm.runInNewContext(match[0], sandbox);
+
+  const result = sandbox.add("photo", "Test photo", {});
+
+  assert.equal(result.id, "unique-test-id");
+  assert.equal(items.length, 1);
+});
+
+test("Media names are escaped before HTML rendering", () => {
+  assert.match(app, /const esc=s=>s\.replace/);
+  assert.match(app, /&amp;/);
+  assert.match(app, /&lt;/);
+  assert.match(app, /&gt;/);
+  assert.match(app, /&quot;/);
+});
+
+test("Favorite and delete controls are connected to media actions", () => {
+  assert.match(app, /data-fav=/);
+  assert.match(app, /data-del=/);
+  assert.match(app, /save\(i\)/);
+  assert.match(app, /del\(i\.id\)/);
+});
+
+test("Uploaded media is persisted and restored", () => {
+  assert.match(app, /const save=/);
+  assert.match(app, /const loadAll=/);
+  assert.match(app, /loadAll\(\)/);
+  assert.match(app, /saved\.forEach/);
 });

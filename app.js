@@ -16,7 +16,26 @@ for(let i=0;i<N;i++){const k=Math.floor(i/(sr*d)),t=(i%(sr*d))/sr,f=440*2**((not
 return new Blob([b],{type:'audio/wav'})}
 function seed(){[['Sunrise',20],['Lagoon',190],['Dusk',280],['Meadow',110],['Aurora',150],['Ember',10]].forEach(([n,h],i)=>add('photo',n,demoPhoto(n,h),'demo-p'+i));
 [['Morning Walk',[0,4,7,12,7,4,0,4],110],['Night Drive',[0,3,7,10,7,3,0,-2],95],['Rain Dance',[7,5,3,5,7,7,7,3],120]].forEach(([n,nt,t],i)=>add('audio',n,demoSong(nt,t),'demo-a'+i))}
-function add(type,name,blob,id){const i={id:id||crypto.randomUUID(),type,name,blob,fav:false,url:URL.createObjectURL(blob)};items.push(i);return i}
+function add(type,name,blob,id){
+    const key=id||crypto.randomUUID();
+    const existing=items.find(i=>i.id===key);
+
+    if(existing){
+        if(existing.url) URL.revokeObjectURL(existing.url);
+        Object.assign(existing,{
+            type,name,blob,fav:false,
+            url:URL.createObjectURL(blob)
+        });
+        return existing;
+    }
+
+    const i={
+        id:key,type,name,blob,fav:false,
+        url:URL.createObjectURL(blob)
+    };
+    items.push(i);
+    return i;
+}
 /* ---------- helpers ---------- */
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const of=t=>items.filter(i=>i.type===t);
