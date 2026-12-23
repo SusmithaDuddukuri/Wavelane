@@ -158,7 +158,7 @@ function grid(l){if(!l.length)return'<div class="empty">Nothing here yet. <a hre
 return`<div class="grid">${l.map(i=>`<div class="card" data-open="${i.id}">${i.type==='photo'?`<img src="${i.url}" alt="${esc(i.name)}">`:`<video src="${i.url}" preload="metadata" muted></video>`}<div class="t"><span>${esc(i.name)}</span>${heart(i)}<button class="heart" data-del="${i.id}" title="Delete">🗑️</button></div></div>`).join('')}</div>`}
 function songRow(i){return`<div class="row ${queue[qi]===i?'cur':''}" data-song="${i.id}"><span>🎵</span><span class="n">${esc(i.name)}</span>${heart(i)}<button class="heart" data-del="${i.id}" title="Delete">🗑️</button></div>`}
 /* ---------- router ---------- */
-function route(){const r=(location.hash.replace('#/','')||'home');const k=pages[r]?r:'home';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#/'+k));pages[k]()}
+function route(){const r=(location.hash.replace('#/','')||'home');const k=pages[r]?r:'home';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#/'+k));pages[k]();if(!db)view.insertAdjacentHTML('afterbegin','<p class="storage-warning" role="status">Browser storage is unavailable. Demo media works, but uploaded files and favorites cannot be saved.</p>')}
 window.addEventListener('hashchange',route);
 /* ---------- events (delegated) ---------- */
 document.addEventListener('click',e=>{
@@ -178,4 +178,4 @@ audio.ontimeupdate=()=>{if(audio.duration)$('#seek').value=audio.currentTime/aud
 $('#seek').oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/100*audio.duration};
 $('#vol').oninput=e=>{audio.volume=+e.target.value};audio.volume=.8;
 /* ---------- boot ---------- */
-(async()=>{await idb();const saved=await loadAll();seed();saved.forEach(s=>{const i=add(s.type,s.name,s.blob,s.id);i.fav=s.fav});route()})();
+(async()=>{let saved=[];try{await idb();saved=await loadAll()}catch(error){db=null;console.error('Storage initialization failed:',error)}seed();saved.forEach(s=>{const i=add(s.type,s.name,s.blob,s.id);i.fav=s.fav});route()})();
