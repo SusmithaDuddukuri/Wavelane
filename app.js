@@ -4,7 +4,45 @@ let items=[], queue=[], qi=-1;
 const audio=new Audio();
 /* ---------- storage (IndexedDB, fails gracefully) ---------- */
 let db=null;
-const idb=()=>new Promise(res=>{try{const r=indexedDB.open('wavelane',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{keyPath:'id'});r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>res()}catch(e){res()}});
+const idb = () => new Promise((resolve, reject) => {
+  if (!globalThis.indexedDB) {
+    reject(new Error("IndexedDB is unavailable."));
+    return;
+  }
+
+  let request;
+  try {
+    request = indexedDB.open("wavelane", 1);
+  } catch (error) {
+    reject(error);
+    return;
+  }
+
+  request.onupgradeneeded = () => {
+    try {
+      const database = request.result;
+      if (!database.objectStoreNames.contains("m")) {
+        database.createObjectStore("m", { keyPath: "id" });
+      }
+    } catch (error) {
+      reject(error);
+    }
+  };
+
+  request.onsuccess = () => {
+    db = request.result;
+    db.onversionchange = () => db.close();
+    resolve(db);
+  };
+
+  request.onerror = () => {
+    reject(request.error || new Error("Could not open media storage."));
+  };
+
+  request.onblocked = () => {
+    reject(new Error("Media storage upgrade is blocked by another tab."));
+  };
+});
 function save(i) {
   return new Promise((resolve, reject) => {
     if (!db) {
