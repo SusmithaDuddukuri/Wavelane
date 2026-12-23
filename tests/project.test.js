@@ -144,3 +144,39 @@ test("Uploaded media is persisted and restored", () => {
   assert.match(app, /loadAll\(\)/);
   assert.match(app, /saved\.forEach/);
 });
+
+test("Media collections accept valid records", async () => {
+  const module = await import("../features/wavelane-next30/01-media-collections.js");
+  const record = module.createRecord({
+    collectionId: "col-1",
+    name: "Travel",
+    description: "Travel photos",
+    createdAt: "2026-01-01T10:00:00Z",
+    updatedAt: "2026-01-02T10:00:00Z"
+  });
+  assert.equal(module.validateRecord(record).valid, true);
+});
+
+test("Media collections reject empty names", async () => {
+  const module = await import("../features/wavelane-next30/01-media-collections.js");
+  const result = module.validateRecord({
+    collectionId: "col-1",
+    name: "",
+    description: "Photos",
+    createdAt: "2026-01-01T10:00:00Z",
+    updatedAt: "2026-01-02T10:00:00Z"
+  });
+  assert.equal(result.valid, false);
+});
+
+test("Media collections reject an earlier update date", async () => {
+  const module = await import("../features/wavelane-next30/01-media-collections.js");
+  const result = module.validateRecord({
+    collectionId: "col-1",
+    name: "Travel",
+    description: "Photos",
+    createdAt: "2026-02-01T10:00:00Z",
+    updatedAt: "2026-01-01T10:00:00Z"
+  });
+  assert.equal(result.valid, false);
+});
